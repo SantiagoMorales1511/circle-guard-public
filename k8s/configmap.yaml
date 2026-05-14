@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: circleguard-config
+  namespace: circleguard
+data:
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  SPRING_DATA_REDIS_HOST: redis
+  SPRING_DATA_REDIS_PORT: "6379"
+  SPRING_NEO4J_URI: bolt://neo4j:7687
+  SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
+  SPRING_LDAP_URLS: ldap://openldap:389
+  SPRING_LDAP_BASE: dc=circleguard,dc=edu
+  SPRING_LDAP_USERNAME: cn=admin,dc=circleguard,dc=edu
+  AUTH_API_URL: http://circleguard-auth-service:8180

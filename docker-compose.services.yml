@@ -1,0 +1,135 @@
+services:
+  postgres:
+    extends:
+      file: docker-compose.dev.yml
+      service: postgres
+
+  neo4j:
+    extends:
+      file: docker-compose.dev.yml
+      service: neo4j
+
+  zookeeper:
+    extends:
+      file: docker-compose.dev.yml
+      service: zookeeper
+
+  kafka:
+    extends:
+      file: docker-compose.dev.yml
+      service: kafka
+
+  redis:
+    extends:
+      file: docker-compose.dev.yml
+      service: redis
+
+  openldap:
+    extends:
+      file: docker-compose.dev.yml
+      service: openldap
+
+  circleguard-auth-service:
+    build:
+      context: .
+      dockerfile: services/circleguard-auth-service/Dockerfile
+    container_name: circleguard-auth-service
+    ports:
+      - "8180:8180"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/circleguard_auth
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_LDAP_URLS: ldap://openldap:389
+      SPRING_LDAP_BASE: dc=circleguard,dc=edu
+      SPRING_LDAP_USERNAME: cn=admin,dc=circleguard,dc=edu
+      SPRING_LDAP_PASSWORD: admin
+    depends_on:
+      - postgres
+      - openldap
+
+  circleguard-identity-service:
+    build:
+      context: .
+      dockerfile: services/circleguard-identity-service/Dockerfile
+    container_name: circleguard-identity-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/circleguard_identity
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - postgres
+      - kafka
+
+  circleguard-form-service:
+    build:
+      context: .
+      dockerfile: services/circleguard-form-service/Dockerfile
+    container_name: circleguard-form-service
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/circleguard_form
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      - postgres
+      - kafka
+
+  circleguard-promotion-service:
+    build:
+      context: .
+      dockerfile: services/circleguard-promotion-service/Dockerfile
+    container_name: circleguard-promotion-service
+    ports:
+      - "8088:8088"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/circleguard_promotion
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_NEO4J_URI: bolt://neo4j:7687
+      SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
+      SPRING_NEO4J_AUTHENTICATION_PASSWORD: password
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      - postgres
+      - kafka
+      - redis
+      - neo4j
+
+  circleguard-notification-service:
+    build:
+      context: .
+      dockerfile: services/circleguard-notification-service/Dockerfile
+    container_name: circleguard-notification-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      AUTH_API_URL: http://circleguard-auth-service:8180
+    depends_on:
+      - kafka
+      - circleguard-auth-service
+
+  circleguard-gateway-service:
+    build:
+      context: .
+      dockerfile: services/circleguard-gateway-service/Dockerfile
+    container_name: circleguard-gateway-service
+    ports:
+      - "8087:8087"
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    depends_on:
+      - redis
+
+volumes:
+  pgdata:
+  neo4jdata:

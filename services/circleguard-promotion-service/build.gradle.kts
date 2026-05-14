@@ -7,6 +7,8 @@ plugins {
 }
 
 dependencies {
+    val testcontainersVersion = "1.21.3"
+
     implementation(platform("org.springframework.boot:spring-boot-dependencies:3.2.4"))
     testImplementation(platform("org.springframework.boot:spring-boot-dependencies:3.2.4"))
 
@@ -26,7 +28,54 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.security:spring-security-test")
-    testImplementation("org.testcontainers:junit-jupiter:1.19.3")
-    testImplementation("org.testcontainers:postgresql:1.19.3")
-    testImplementation("org.testcontainers:neo4j:1.19.3")
+    testImplementation("org.testcontainers:testcontainers:$testcontainersVersion")
+    testImplementation("org.testcontainers:jdbc:$testcontainersVersion")
+    testImplementation("org.testcontainers:junit-jupiter:$testcontainersVersion")
+    testImplementation("org.testcontainers:postgresql:$testcontainersVersion")
+    testImplementation("org.testcontainers:neo4j:$testcontainersVersion")
+}
+
+tasks.named<Test>("test") {
+    useJUnitPlatform {
+        excludeTags("docker", "e2e", "integration")
+    }
+}
+
+tasks.register<Test>("integrationTest") {
+    group = "verification"
+    description = "Runs integration tests"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("integration")
+    }
+}
+
+tasks.register<Test>("dockerTest") {
+    group = "verification"
+    description = "Runs Docker/Testcontainers integration and performance tests"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    environment("DOCKER_HOST", "unix:///Users/morales/.docker/run/docker.sock")
+    environment("DOCKER_API_VERSION", "1.41")
+    systemProperty(
+        "docker.client.strategy",
+        "org.testcontainers.dockerclient.EnvironmentAndSystemPropertyClientProviderStrategy"
+    )
+    systemProperty("api.version", "1.41")
+    systemProperty("docker.host", "unix:///Users/morales/.docker/run/docker.sock")
+    systemProperty("docker.api.version", "1.41")
+    useJUnitPlatform {
+        includeTags("docker")
+    }
+}
+
+tasks.register<Test>("e2eTest") {
+    group = "verification"
+    description = "Runs end-to-end tests"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("e2e")
+    }
 }

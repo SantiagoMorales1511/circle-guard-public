@@ -1,0 +1,86 @@
+pipeline {
+  agent any
+
+  environment {
+    GRADLE_ARGS = "--no-daemon --stacktrace"
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Validate environment') {
+      steps {
+        sh '''
+          java -version
+          ./gradlew -v
+          docker --version
+          docker compose version
+        '''
+      }
+    }
+
+    stage('Build selected services') {
+      steps {
+        sh '''
+          ./gradlew ${GRADLE_ARGS} \
+            :services:circleguard-auth-service:assemble \
+            :services:circleguard-identity-service:assemble \
+            :services:circleguard-form-service:assemble \
+            :services:circleguard-promotion-service:assemble \
+            :services:circleguard-notification-service:assemble \
+            :services:circleguard-gateway-service:assemble
+        '''
+      }
+    }
+
+    stage('Unit tests') {
+      steps {
+        sh '''
+          ./gradlew ${GRADLE_ARGS} \
+            :services:circleguard-auth-service:test \
+            :services:circleguard-identity-service:test \
+            :services:circleguard-form-service:test \
+            :services:circleguard-promotion-service:test \
+            :services:circleguard-notification-service:test \
+            :services:circleguard-gateway-service:test
+        '''
+      }
+    }
+
+    stage('Integration tests rapidas') {
+      steps {
+        sh '''
+          ./gradlew ${GRADLE_ARGS} \
+            :services:circleguard-auth-service:integrationTest \
+            :services:circleguard-identity-service:integrationTest \
+            :services:circleguard-form-service:integrationTest \
+            :services:circleguard-promotion-service:integrationTest \
+            :services:circleguard-notification-service:integrationTest
+        '''
+      }
+    }
+
+    stage('Docker build') {
+      steps {
+        sh 'docker compose -f docker-compose.services.yml build'
+      }
+    }
+
+    stage('Deploy dev local') {
+      steps {
+        sh 'docker compose -f docker-compose.services.yml up -d'
+      }
+    }
+  }
+
+  post {
+    always {
+      junit allowEmptyResults: true, testResults: '**/build/test-results/**/*.xml'
+      archiveArtifacts allowEmptyArchive: true, artifacts: '**/build/reports/tests/**'
+    }
+  }
+}

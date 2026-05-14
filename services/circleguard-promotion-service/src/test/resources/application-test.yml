@@ -12,3 +12,5 @@ spring:
     authentication:
       username: neo4j
       password: password
+jwt:
+  secret: cg-test-jwt-secret-key-2026-minimum-32-chars
